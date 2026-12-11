@@ -1,0 +1,1663 @@
+<!doctype html>
+<html lang="nl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Discord Quest Automation Dashboard</title>
+    <style>
+      :root {
+        --glass-bg: #12131a;
+        --glass-panel: rgba(18, 19, 26, 0.78);
+        --glass-border: rgba(255, 255, 255, 0.08);
+        --glass-border-hover: rgba(88, 101, 242, 0.4);
+        --accent-color: #5865f2;
+        --accent-hover: #4752c4;
+        --text-main: #ffffff;
+        --text-muted: #a1a1aa;
+        --transition-smooth: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+        font-family: "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      }
+
+      body {
+        background-color: #0b0c10;
+        color: var(--text-main);
+        min-height: 100vh;
+        background-image:
+          radial-gradient(
+            circle at 10% 20%,
+            rgba(88, 101, 242, 0.12) 0%,
+            transparent 40%
+          ),
+          radial-gradient(
+            circle at 90% 80%,
+            rgba(155, 89, 182, 0.08) 0%,
+            transparent 40%
+          );
+        background-attachment: fixed;
+      }
+
+      .app-container {
+        display: flex;
+        align-items: flex-start;
+        min-height: 100vh;
+        padding: 24px;
+        gap: 24px;
+        max-width: 1600px;
+        margin: 0 auto;
+      }
+
+      .sidebar {
+        width: 340px;
+        background: var(--glass-panel);
+        backdrop-filter: blur(24px);
+        -webkit-backdrop-filter: blur(24px);
+        border: 1px solid var(--glass-border);
+        border-radius: 24px;
+        padding: 28px;
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+        box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
+        position: sticky;
+        top: 24px;
+        max-height: calc(100vh - 48px);
+        overflow-y: auto;
+      }
+
+      .main-content {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 24px;
+      }
+
+      .hero-banner {
+        background: rgba(18, 19, 26, 0.92);
+        backdrop-filter: blur(28px);
+        -webkit-backdrop-filter: blur(28px);
+        border: 1px solid var(--glass-border);
+        border-radius: 24px;
+        padding: 28px 36px;
+        position: sticky;
+        top: 24px;
+        z-index: 50;
+        cursor: pointer;
+        transition: var(--transition-smooth);
+        box-shadow: 0 20px 40px rgba(0, 0, 0, 0.45);
+        overflow: hidden;
+      }
+
+      .hero-banner:hover {
+        border-color: var(--glass-border-hover);
+        box-shadow: 0 25px 50px rgba(88, 101, 242, 0.15);
+      }
+
+      #terminalContainer {
+        max-height: 250px;
+        opacity: 1;
+        overflow: hidden;
+        transition:
+          max-height 0.4s cubic-bezier(0.16, 1, 0.3, 1),
+          opacity 0.3s ease,
+          margin 0.3s ease;
+      }
+
+      .hero-banner.terminal-hidden #terminalContainer {
+        max-height: 0;
+        opacity: 0;
+        margin-top: 0;
+        pointer-events: none;
+      }
+
+      .live-terminal-box {
+        background: rgba(10, 11, 15, 0.85);
+        border: 1px solid var(--glass-border);
+        border-radius: 16px;
+        padding: 16px;
+        margin-top: 16px;
+        font-family: "Courier New", Courier, monospace;
+        font-size: 12px;
+        color: #ffffff;
+        text-align: left;
+        height: 140px;
+        overflow-y: auto;
+        white-space: pre-wrap;
+        word-break: break-all;
+        backdrop-filter: blur(10px);
+        box-shadow: inset 0 4px 12px rgba(0, 0, 0, 0.5);
+      }
+
+      .hero-notification {
+        background: rgba(24, 26, 36, 0.92);
+        backdrop-filter: blur(24px);
+        -webkit-backdrop-filter: blur(24px);
+        border: 1px solid rgba(88, 101, 242, 0.45);
+        border-radius: 20px;
+        padding: 22px 28px;
+        box-shadow:
+          0 20px 50px rgba(0, 0, 0, 0.55),
+          0 0 25px rgba(88, 101, 242, 0.15);
+        display: none;
+        flex-direction: column;
+        gap: 16px;
+        animation: slideDownFade 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+        position: relative;
+      }
+
+      .hero-notification.active {
+        display: flex;
+      }
+
+      .hero-notification.success {
+        border-color: rgba(34, 197, 94, 0.5);
+        box-shadow:
+          0 20px 50px rgba(0, 0, 0, 0.55),
+          0 0 25px rgba(34, 197, 94, 0.15);
+      }
+
+      .hero-notification.error {
+        border-color: rgba(239, 68, 68, 0.5);
+        box-shadow:
+          0 20px 50px rgba(0, 0, 0, 0.55),
+          0 0 25px rgba(239, 68, 68, 0.15);
+      }
+
+      @keyframes slideDownFade {
+        from {
+          opacity: 0;
+          transform: translateY(-12px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+
+      @keyframes questCompletedPulse {
+        0% {
+          transform: scale(1);
+          box-shadow:
+            0 10px 30px rgba(0, 0, 0, 0.25),
+            0 0 0 rgba(34, 197, 94, 0);
+        }
+        45% {
+          transform: scale(1.015);
+          box-shadow:
+            0 15px 40px rgba(0, 0, 0, 0.35),
+            0 0 28px rgba(34, 197, 94, 0.45);
+        }
+        100% {
+          transform: scale(1);
+          box-shadow:
+            0 10px 30px rgba(0, 0, 0, 0.25),
+            0 0 18px rgba(34, 197, 94, 0.35);
+        }
+      }
+
+      .quest-card-wrapper.just-completed {
+        animation: questCompletedPulse 0.9s cubic-bezier(0.16, 1, 0.3, 1)
+          forwards;
+      }
+
+      .quests-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+        gap: 20px;
+      }
+
+      .quest-card-wrapper {
+        padding: 2px;
+        border-radius: 22px;
+        background: conic-gradient(
+          from 0deg,
+          var(--ring-color, #5865f2) calc(var(--progress, 0) * 1%),
+          rgba(255, 255, 255, 0.08) 0%
+        );
+        box-shadow:
+          0 10px 30px rgba(0, 0, 0, 0.25),
+          0 0 var(--glow-spread, 0px) var(--glow-color, rgba(88, 101, 242, 0));
+        transition:
+          transform 0.3s ease,
+          box-shadow 0.3s ease;
+      }
+
+      .quest-card-wrapper:hover {
+        transform: translateY(-2px);
+      }
+
+      .quest-card-inner {
+        background: var(--glass-bg);
+        border-radius: 20px;
+        padding: 24px;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 16px;
+      }
+
+      .glass-input {
+        width: 100%;
+        background: rgba(0, 0, 0, 0.3);
+        border: 1px solid var(--glass-border);
+        border-radius: 12px;
+        padding: 12px 16px;
+        color: var(--text-main);
+        font-size: 14px;
+        outline: none;
+        transition: var(--transition-smooth);
+      }
+
+      .glass-input:focus {
+        border-color: var(--accent-color);
+        box-shadow: 0 0 15px rgba(88, 101, 242, 0.2);
+      }
+
+      .glass-btn {
+        background: var(--accent-color);
+        color: #fff;
+        border: none;
+        border-radius: 12px;
+        padding: 12px 20px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: var(--transition-smooth);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+      }
+
+      .glass-btn:hover {
+        background: var(--accent-hover);
+        box-shadow: 0 5px 20px rgba(88, 101, 242, 0.4);
+      }
+
+      .progress-bar-bg {
+        background: rgba(255, 255, 255, 0.08);
+        border-radius: 8px;
+        height: 8px;
+        width: 100%;
+        overflow: hidden;
+        margin-top: 8px;
+      }
+
+      .progress-bar-fill {
+        background: linear-gradient(90deg, #5865f2, #9b59b6);
+        height: 100%;
+        width: 0%;
+        transition: width 0.3s linear;
+      }
+
+      .tabs-header {
+        display: flex;
+        gap: 12px;
+        border-bottom: 1px solid var(--glass-border);
+        padding-bottom: 12px;
+      }
+
+      .tab-btn {
+        background: transparent;
+        border: none;
+        color: var(--text-muted);
+        font-weight: 600;
+        font-size: 14px;
+        cursor: pointer;
+        padding: 8px 14px;
+        border-radius: 10px;
+        transition: var(--transition-smooth);
+      }
+
+      .tab-btn.active,
+      .tab-btn:hover {
+        color: #fff;
+        background: rgba(255, 255, 255, 0.06);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app-container">
+      <!-- LINKER SIDEBAR -->
+      <div class="sidebar">
+        <div>
+          <h2 style="font-size: 20px; margin-bottom: 8px; font-weight: 700">
+            Discord Quests
+          </h2>
+          <p
+            id="subtitleText"
+            style="
+              font-size: 13px;
+              color: var(--text-muted);
+              margin-bottom: 20px;
+            "
+          >
+            Automatisering & Dashboard
+          </p>
+
+          <div style="display: flex; flex-direction: column; gap: 12px">
+            <label
+              id="labelAccount"
+              style="
+                font-size: 12px;
+                font-weight: 600;
+                color: var(--text-muted);
+              "
+              >DISCORD ACCOUNT</label
+            >
+
+            <button
+              id="discordLoginBtn"
+              onclick="startDiscordLogin()"
+              class="glass-btn"
+              style="background: #5865f2; width: 100%"
+            >
+              🔐 Inloggen met Discord
+            </button>
+
+            <div
+              id="loggedInStatus"
+              style="
+                display: none;
+                align-items: center;
+                justify-content: space-between;
+                gap: 8px;
+                background: rgba(34, 197, 94, 0.12);
+                border: 1px solid rgba(34, 197, 94, 0.35);
+                padding: 10px 14px;
+                border-radius: 12px;
+              "
+            >
+              <span
+                id="loggedInUserText"
+                style="
+                  font-size: 13px;
+                  font-weight: 600;
+                  color: #4ade80;
+                  white-space: nowrap;
+                  overflow: hidden;
+                  text-overflow: ellipsis;
+                "
+                >● Ingelogd</span
+              >
+              <button
+                id="logoutBtn"
+                onclick="logoutDiscord()"
+                style="
+                  background: rgba(239, 68, 68, 0.2);
+                  border: 1px solid rgba(239, 68, 68, 0.4);
+                  color: #fca5a5;
+                  padding: 4px 10px;
+                  border-radius: 8px;
+                  font-size: 11px;
+                  cursor: pointer;
+                  flex-shrink: 0;
+                "
+              >
+                Uitloggen
+              </button>
+            </div>
+
+            <input type="hidden" id="tokenInput" />
+
+            <label
+              id="labelLanguage"
+              style="
+                font-size: 12px;
+                font-weight: 600;
+                color: var(--text-muted);
+                margin-top: 4px;
+              "
+              >Taal</label
+            >
+            <select
+              id="langSelect"
+              class="glass-input"
+              onchange="setLanguage(this.value)"
+            >
+              <option value="nl">🇳🇱 Nederlands</option>
+              <option value="en">🇬🇧 English</option>
+              <option value="de">🇩🇪 Deutsch</option>
+              <option value="fr">🇫🇷 Français</option>
+              <option value="es">🇪🇸 Español</option>
+            </select>
+
+            <label
+              id="labelRegion"
+              style="
+                font-size: 12px;
+                font-weight: 600;
+                color: var(--text-muted);
+                margin-top: 4px;
+              "
+              >Regio (Spoofing)</label
+            >
+            <select id="regionSelect" class="glass-input">
+              <option id="optRegionNl" value="nl">Nederland (Standaard)</option>
+              <option id="optRegionUs" value="us">Verenigde Staten (US)</option>
+              <option id="optRegionUk" value="uk">
+                Verenigd Koninkrijk (UK)
+              </option>
+              <option id="optRegionJp" value="jp">Japan (JP)</option>
+            </select>
+
+            <button
+              id="syncBtn"
+              onclick="fetchQuests()"
+              class="glass-btn"
+              style="margin-top: 8px"
+            >
+              🔄 Sync Quests
+            </button>
+          </div>
+        </div>
+
+        <!-- Queue Besturingsknop & Paneel -->
+        <div
+          style="
+            border-top: 1px solid var(--glass-border);
+            padding-top: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+          "
+        >
+          <button
+            id="startQueueBtn"
+            onclick="toggleQueue()"
+            class="glass-btn"
+            style="width: 100%; background: #22c55e"
+          >
+            ▶ Start Wachtrij
+          </button>
+
+          <div
+            style="
+              padding: 14px;
+              border-radius: 14px;
+              background: rgba(0, 0, 0, 0.25);
+              border: 1px solid var(--glass-border);
+            "
+          >
+            <h4
+              style="
+                font-size: 13px;
+                margin-bottom: 8px;
+                color: #fff;
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+              "
+            >
+              <span id="queueTitleText">📋 Actieve Wachtrij</span>
+              <span
+                id="queueCount"
+                style="
+                  background: var(--accent-color);
+                  padding: 2px 6px;
+                  border-radius: 6px;
+                  font-size: 11px;
+                "
+                >0</span
+              >
+            </h4>
+            <div
+              id="queueListContainer"
+              style="
+                max-height: 120px;
+                overflow-y: auto;
+                display: flex;
+                flex-direction: column;
+                gap: 6px;
+                font-size: 12px;
+                color: var(--text-muted);
+              "
+            >
+              <span style="font-style: italic">Geen quests geselecteerd.</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RECHTER HOOFDCONTENT -->
+      <div class="main-content">
+        <!-- Sticky Hero Banner -->
+        <div class="hero-banner" id="heroBanner" onclick="toggleHeroMinimize()">
+          <div style="display: flex; flex-direction: column; gap: 12px">
+            <div
+              style="
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+              "
+            >
+              <h3 id="heroStatusText" style="font-size: 16px; font-weight: 600">
+                Klaar om te synchroniseren
+              </h3>
+              <div style="display: flex; align-items: center; gap: 16px">
+                <span
+                  id="heroTimerText"
+                  style="
+                    font-size: 14px;
+                    font-weight: 700;
+                    color: #8ea1ff;
+                    font-variant-numeric: tabular-nums;
+                  "
+                ></span>
+                <div
+                  id="heroArrowIcon"
+                  style="font-size: 18px; transition: transform 0.3s ease"
+                >
+                  ▼
+                </div>
+              </div>
+            </div>
+            <div class="progress-bar-bg" style="width: 100%">
+              <div id="heroProgressBar" class="progress-bar-fill"></div>
+            </div>
+          </div>
+
+          <div id="terminalContainer" onclick="event.stopPropagation()">
+            <div
+              id="terminalTitleText"
+              style="
+                font-size: 11px;
+                font-weight: 600;
+                color: var(--text-muted);
+                margin-top: 16px;
+                letter-spacing: 0.5px;
+              "
+            >
+              🖥️ LIVE API TERMINAL LOGS
+            </div>
+            <div id="terminalBox" class="live-terminal-box">
+              Wachten op actie...
+            </div>
+          </div>
+        </div>
+
+        <!-- HERO MELDING PANEEL -->
+        <div id="heroNotification" class="hero-notification">
+          <div
+            style="
+              display: flex;
+              justify-content: space-between;
+              align-items: flex-start;
+              gap: 16px;
+            "
+          >
+            <div style="display: flex; align-items: center; gap: 12px">
+              <span id="heroNotifIcon" style="font-size: 24px">🛡️</span>
+              <div>
+                <h4
+                  id="heroNotifTitle"
+                  style="
+                    font-size: 16px;
+                    font-weight: 700;
+                    color: #fff;
+                    margin-bottom: 4px;
+                  "
+                >
+                  Melding
+                </h4>
+                <p
+                  id="heroNotifMessage"
+                  style="
+                    font-size: 13px;
+                    color: var(--text-muted);
+                    line-height: 1.5;
+                  "
+                ></p>
+              </div>
+            </div>
+            <button
+              onclick="closeHeroNotification()"
+              style="
+                background: rgba(255, 255, 255, 0.06);
+                border: 1px solid var(--glass-border);
+                color: var(--text-muted);
+                width: 30px;
+                height: 30px;
+                border-radius: 8px;
+                cursor: pointer;
+                font-size: 14px;
+              "
+            >
+              ✕
+            </button>
+          </div>
+
+          <div
+            id="heroActionSection"
+            style="
+              display: none;
+              justify-content: flex-end;
+              align-items: center;
+              gap: 12px;
+              padding-top: 8px;
+              border-top: 1px solid var(--glass-border);
+            "
+          >
+            <button
+              id="refreshStatusBtn"
+              onclick="
+                fetchQuests();
+                closeHeroNotification();
+              "
+              class="glass-btn"
+              style="
+                background: rgba(255, 255, 255, 0.08);
+                border: 1px solid var(--glass-border);
+                font-size: 13px;
+                padding: 10px 16px;
+              "
+            >
+              🔄 Status Vernieuwen
+            </button>
+            <a
+              id="openDiscordBtn"
+              href="https://discord.com/quest-home"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="glass-btn"
+              style="
+                text-decoration: none;
+                font-size: 13px;
+                padding: 10px 18px;
+                background: #5865f2;
+              "
+            >
+              🚀 Open Discord Quest Home
+            </a>
+          </div>
+        </div>
+
+        <!-- Tabs en Zoekbalk -->
+        <div
+          style="
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+          "
+        >
+          <div class="tabs-header" style="border: none; padding: 0">
+            <button class="tab-btn active" onclick="switchTab('all', this)">
+              Alle Quests
+            </button>
+            <button class="tab-btn" onclick="switchTab('video', this)">
+              📺 Video Quests
+            </button>
+            <button class="tab-btn" onclick="switchTab('active', this)">
+              ⏳ In Uitvoering
+            </button>
+            <button class="tab-btn" onclick="switchTab('completed', this)">
+              ✅ Voltooid
+            </button>
+          </div>
+          <input
+            type="text"
+            id="searchInput"
+            class="glass-input"
+            placeholder="Zoek op game of quest naam..."
+            style="max-width: 280px"
+            oninput="renderQuests()"
+          />
+        </div>
+
+        <!-- Quests Grid -->
+        <div id="questsContainer" class="quests-grid"></div>
+      </div>
+    </div>
+
+    <script>
+      let isHeroMinimized = false;
+      let currentRegion = "nl";
+      let currentTab = "all";
+      window.allQuestsData = [];
+      let userQueue = [];
+      let isQueueRunning = false;
+      let activeManualQuestId = null;
+
+      // --- ON-DEMAND VERTAALSYSTEEM MET CACHE ---
+      let currentLang = localStorage.getItem("app_lang") || "nl";
+      const baseStrings = {
+        subtitle: "Automatisering & Dashboard",
+        label_account: "DISCORD ACCOUNT",
+        btn_login: "🔐 Inloggen met Discord",
+        status_logged_in: "● Ingelogd",
+        btn_logout: "Uitloggen",
+        label_language: "Taal",
+        label_region: "Regio (Spoofing)",
+        region_nl: "Nederland (Standaard)",
+        region_us: "Verenigde Staten (US)",
+        region_uk: "Verenigd Koninkrijk (UK)",
+        region_jp: "Japan (JP)",
+        btn_sync: "🔄 Sync Quests",
+        btn_start_queue: "▶ Start Wachtrij",
+        btn_running_queue: "⏳ Wachtrij draait...",
+        queue_title: "📋 Actieve Wachtrij",
+        queue_empty: "Geen quests geselecteerd.",
+        hero_ready: "Klaar om te synchroniseren",
+        hero_syncing: "Synchroniseren met Discord...",
+        hero_synced: "Synchronisatie gelukt! {count} actieve quest(s).",
+        hero_sync_fail: "Synchronisatie mislukt.",
+        hero_net_err: "Netwerkfout bij synchroniseren.",
+        hero_remaining: "⏳ Resterend:",
+        terminal_title: "🖥️ LIVE API TERMINAL LOGS",
+        terminal_wait: "Wachten op actie...",
+        tab_all: "Alle Quests",
+        tab_video: "📺 Video Quests",
+        tab_active: "⏳ In Uitvoering",
+        tab_completed: "✅ Voltooid",
+        search_placeholder: "Zoek op game of quest naam...",
+        no_quests: "Geen quests gevonden.",
+        reward_label: "Beloning:",
+        status_claimed: "🏆 Beloning Geclaimd",
+        status_completed: "✅ Voltooid (100%)",
+        status_progress: "Voortgang:",
+        btn_claim: "🎁 Claim Beloning",
+        btn_claimed: "✅ Geclaimd",
+        btn_run: "▶ Uitvoeren",
+        btn_queue_add: "➕ Wachtrij",
+        btn_queue_remove: "✕ Verwijder",
+        notif_not_logged_in_title: "Niet ingelogd",
+        notif_not_logged_in_msg: "Log eerst in met je Discord-account!",
+        notif_busy_title: "Bezig",
+        notif_busy_msg: "Er loopt al een taak of wachtrij!",
+        notif_queue_empty_title: "Wachtrij leeg",
+        notif_queue_empty_msg:
+          "Voeg eerst quests toe via de knop op de quest-kaarten.",
+        notif_claiming_title: "Beloning ophalen...",
+        notif_claiming_msg: "Bezig met het claimen van {reward} voor {quest}.",
+        notif_claimed_title: "Beloning Geclaimd!",
+        notif_claimed_msg:
+          'Je hebt "{reward}" succesvol geclaimd voor {quest}.',
+        notif_captcha_title: "Verificatie vereist op Discord",
+        notif_captcha_msg:
+          "Je voortgang (100%) voor {quest} is opgeslagen, maar Discord vraagt om een beveiligingscheck. Klik hieronder om de beloning direct op Discord te verzilveren.",
+        btn_refresh_status: "🔄 Status Vernieuwen",
+        btn_open_discord: "🚀 Open Discord Quest Home",
+        log_sync_start: "Start synchronisatie met Discord API...",
+        log_auth_open: "[AUTH] Officieel Discord inlogvenster geopend...",
+        log_auth_restored: "[AUTH] Opgeslagen sessie hersteld.",
+        log_auth_success: "[AUTH] Succesvol ingelogd via Discord!",
+        log_auth_logout: "[AUTH] Uitgelogd. Opgeslagen sessie gewist.",
+      };
+
+      let activeTranslations = { ...baseStrings };
+
+      function t(key, vars = {}) {
+        let text = activeTranslations[key] || baseStrings[key] || key;
+        for (const [k, v] of Object.entries(vars)) {
+          text = text.replace(`{${k}}`, v);
+        }
+        return text;
+      }
+
+      async function translateBatch(texts, targetLang) {
+        const joined = texts
+          .map((s) => String(s).replace(/\n/g, " "))
+          .join("\n");
+        const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=nl&tl=${encodeURIComponent(targetLang)}&dt=t&q=${encodeURIComponent(joined)}`;
+        const res = await fetch(url);
+        if (!res.ok) throw new Error("Vertaalservice niet bereikbaar");
+        const data = await res.json();
+        const fullTranslated = data[0].map((item) => item[0]).join("");
+        return fullTranslated.split("\n").map((s) => s.trim());
+      }
+
+      async function setLanguage(lang) {
+        currentLang = lang;
+        localStorage.setItem("app_lang", lang);
+        const langSelect = document.getElementById("langSelect");
+        if (langSelect) langSelect.value = lang;
+
+        if (lang === "nl") {
+          activeTranslations = { ...baseStrings };
+          applyTranslationsToUI();
+          return;
+        }
+
+        const cacheKey = `i18n_cache_v2_${lang}`;
+        const cached = localStorage.getItem(cacheKey);
+        if (cached) {
+          try {
+            activeTranslations = { ...baseStrings, ...JSON.parse(cached) };
+            applyTranslationsToUI();
+            return;
+          } catch (_) {}
+        }
+
+        try {
+          const keys = Object.keys(baseStrings);
+          const values = Object.values(baseStrings);
+          const translatedValues = await translateBatch(values, lang);
+          const newMap = {};
+          keys.forEach((k, idx) => {
+            newMap[k] = translatedValues[idx] || baseStrings[k];
+          });
+          localStorage.setItem(cacheKey, JSON.stringify(newMap));
+          activeTranslations = { ...baseStrings, ...newMap };
+        } catch (e) {
+          addTerminalLog(
+            `[I18N] Automatisch vertalen mislukt, teruggevallen op NL.`,
+          );
+          activeTranslations = { ...baseStrings };
+        }
+        applyTranslationsToUI();
+      }
+
+      function applyTranslationsToUI() {
+        document.getElementById("subtitleText").innerText = t("subtitle");
+        document.getElementById("labelAccount").innerText = t("label_account");
+        document.getElementById("discordLoginBtn").innerText = t("btn_login");
+        document.getElementById("logoutBtn").innerText = t("btn_logout");
+        document.getElementById("labelLanguage").innerText =
+          t("label_language");
+        document.getElementById("labelRegion").innerText = t("label_region");
+
+        document.getElementById("optRegionNl").innerText = t("region_nl");
+        document.getElementById("optRegionUs").innerText = t("region_us");
+        document.getElementById("optRegionUk").innerText = t("region_uk");
+        document.getElementById("optRegionJp").innerText = t("region_jp");
+
+        document.getElementById("syncBtn").innerText = t("btn_sync");
+        document.getElementById("startQueueBtn").innerText = isQueueRunning
+          ? t("btn_running_queue")
+          : t("btn_start_queue");
+        document.getElementById("queueTitleText").innerText = t("queue_title");
+        document.getElementById("terminalTitleText").innerText =
+          t("terminal_title");
+        document.getElementById("searchInput").placeholder =
+          t("search_placeholder");
+        document.getElementById("refreshStatusBtn").innerText =
+          t("btn_refresh_status");
+        document.getElementById("openDiscordBtn").innerText =
+          t("btn_open_discord");
+
+        const termBox = document.getElementById("terminalBox");
+        if (termBox && termBox.innerText.trim() === "Wachten op actie...") {
+          termBox.innerText = t("terminal_wait");
+        }
+
+        const tabBtns = document.querySelectorAll(".tabs-header .tab-btn");
+        if (tabBtns.length >= 4) {
+          tabBtns[0].innerText = t("tab_all");
+          tabBtns[1].innerText = t("tab_video");
+          tabBtns[2].innerText = t("tab_active");
+          tabBtns[3].innerText = t("tab_completed");
+        }
+
+        renderQuests();
+        renderQueuePanel();
+      }
+
+      document
+        .getElementById("regionSelect")
+        .addEventListener("change", (e) => {
+          currentRegion = e.target.value;
+        });
+
+      function showHeroNotification({
+        title,
+        message,
+        type = "info",
+        showDiscordAction = false,
+      }) {
+        const box = document.getElementById("heroNotification");
+        const titleEl = document.getElementById("heroNotifTitle");
+        const msgEl = document.getElementById("heroNotifMessage");
+        const iconEl = document.getElementById("heroNotifIcon");
+        const actionSec = document.getElementById("heroActionSection");
+
+        if (!box) return;
+
+        box.className = `hero-notification active ${type}`;
+        titleEl.innerText = title;
+        msgEl.innerText = message;
+
+        if (type === "success") iconEl.innerText = "🎉";
+        else if (type === "error") iconEl.innerText = "⚠️";
+        else iconEl.innerText = "🛡️";
+
+        if (actionSec) {
+          actionSec.style.display = showDiscordAction ? "flex" : "none";
+        }
+      }
+
+      function closeHeroNotification() {
+        const box = document.getElementById("heroNotification");
+        if (box) box.classList.remove("active");
+      }
+
+      function toggleHeroMinimize() {
+        isHeroMinimized = !isHeroMinimized;
+        const banner = document.getElementById("heroBanner");
+        const arrowIcon = document.getElementById("heroArrowIcon");
+
+        if (isHeroMinimized) {
+          banner.classList.add("terminal-hidden");
+          arrowIcon.style.transform = "rotate(180deg)";
+        } else {
+          banner.classList.remove("terminal-hidden");
+          arrowIcon.style.transform = "rotate(0deg)";
+        }
+      }
+
+      function addTerminalLog(msg) {
+        const term = document.getElementById("terminalBox");
+        if (!term) return;
+        const timeStr = new Date().toLocaleTimeString();
+        term.innerText += `\n[${timeStr}] ${msg}`;
+        term.scrollTop = term.scrollHeight;
+      }
+
+      function formatRemainingTime(seconds) {
+        const s = Math.max(0, Math.floor(seconds));
+        const mins = Math.floor(s / 60);
+        const secs = s % 60;
+        return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+      }
+
+      function updateHeroProgress(text, percentage, remainingSeconds = null) {
+        const statusText = document.getElementById("heroStatusText");
+        const progressBar = document.getElementById("heroProgressBar");
+        const timerText = document.getElementById("heroTimerText");
+
+        if (statusText) statusText.innerText = text;
+        if (progressBar)
+          progressBar.style.width = `${Math.min(100, Math.max(0, percentage))}%`;
+        if (timerText) {
+          timerText.innerText =
+            remainingSeconds !== null
+              ? `${t("hero_remaining")} ${formatRemainingTime(remainingSeconds)}`
+              : "";
+        }
+      }
+
+      async function fetchQuests() {
+        const token = document.getElementById("tokenInput").value.trim();
+        if (!token) {
+          showHeroNotification({
+            title: t("notif_not_logged_in_title"),
+            message: t("notif_not_logged_in_msg"),
+            type: "error",
+          });
+          return;
+        }
+
+        addTerminalLog(t("log_sync_start"));
+        updateHeroProgress(t("hero_syncing"), 30, null);
+
+        try {
+          const res = await fetch("/api/quests", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ token, region: currentRegion }),
+          });
+          const data = await res.json();
+
+          if (data.logs) {
+            if (currentLang !== "nl") {
+              try {
+                const translatedLogs = await translateBatch(
+                  data.logs,
+                  currentLang,
+                );
+                translatedLogs.forEach((l) => addTerminalLog(l));
+              } catch (_) {
+                data.logs.forEach((l) => addTerminalLog(l));
+              }
+            } else {
+              data.logs.forEach((l) => addTerminalLog(l));
+            }
+          }
+
+          if (res.ok && data.quests) {
+            if (data.user) {
+              const userEl = document.getElementById("loggedInUserText");
+              if (userEl) {
+                userEl.innerText = `● ${data.user.globalName} (@${data.user.username})`;
+                userEl.title = `ID: ${data.user.id}`;
+              }
+            }
+
+            const now = Date.now();
+            window.allQuestsData = data.quests.filter((q) => {
+              if (q.taskName === "ACHIEVEMENT_IN_ACTIVITY") return false;
+              if (!q.expiresAt) return true;
+              return new Date(q.expiresAt).getTime() > now;
+            });
+
+            renderQuests();
+            updateHeroProgress(
+              t("hero_synced", { count: window.allQuestsData.length }),
+              100,
+              null,
+            );
+          } else {
+            showHeroNotification({
+              title: t("hero_sync_fail"),
+              message: data.error || "Error",
+              type: "error",
+            });
+            updateHeroProgress(t("hero_sync_fail"), 0, null);
+          }
+        } catch (err) {
+          addTerminalLog(`${t("hero_net_err")}: ${err.message}`);
+          updateHeroProgress(t("hero_net_err"), 0, null);
+        }
+      }
+
+      function switchTab(tabName, btn) {
+        currentTab = tabName;
+        document
+          .querySelectorAll(".tabs-header button")
+          .forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        renderQuests();
+      }
+
+      function renderQuests() {
+        const container = document.getElementById("questsContainer");
+        const query =
+          document.getElementById("searchInput")?.value.toLowerCase() || "";
+
+        const filtered = (window.allQuestsData || []).filter((q) => {
+          const matchesSearch =
+            (q.title && q.title.toLowerCase().includes(query)) ||
+            (q.gameTitle && q.gameTitle.toLowerCase().includes(query));
+          if (!matchesSearch) return false;
+
+          if (currentTab === "completed") return q.claimed;
+          if (q.claimed) return false;
+
+          if (currentTab === "video") return q.isVideo;
+          if (currentTab === "active") return !q.claimed;
+          return true;
+        });
+
+        if (filtered.length === 0) {
+          container.innerHTML = `<div style="grid-column: 1/-1; text-align: center; padding: 40px; color: var(--text-muted); background: var(--glass-panel); border-radius: 20px; border: 1px solid var(--glass-border);">${t("no_quests")}</div>`;
+          return;
+        }
+
+        container.innerHTML = filtered
+          .map((q) => {
+            const targetSec = q.secondsNeeded || 900;
+            const progressPct = Math.min(
+              100,
+              (q.progressSeconds / targetSec) * 100,
+            );
+            const displayPct = Math.round(progressPct);
+            const isInQueue = userQueue.includes(q.id);
+
+            const ringColor = q.completed ? "#22c55e" : "#5865F2";
+            const glowColor = q.completed
+              ? "rgba(34, 197, 94, 0.35)"
+              : `rgba(88, 101, 242, ${(progressPct / 100) * 0.45})`;
+            const glowSpread = q.completed
+              ? "18px"
+              : `${Math.round((progressPct / 100) * 16)}px`;
+            const animClass = q.justCompleted ? "just-completed" : "";
+
+            return `
+                    <div class="quest-card-wrapper ${animClass}" id="card-${q.id}" style="--progress: ${progressPct}; --ring-color: ${ringColor}; --glow-color: ${glowColor}; --glow-spread: ${glowSpread};">
+                        <div class="quest-card-inner">
+                            <div>
+                                <div style="display: flex; justify-content: flex-start; align-items: center; margin-bottom: 10px;">
+                                    <span style="font-size: 11px; background: rgba(88,101,242,0.15); color: #8ea1ff; padding: 4px 8px; border-radius: 6px; font-weight: 600;">${q.gameTitle}</span>
+                                </div>
+                                <h4 style="font-size: 15px; font-weight: 600; margin-bottom: 4px; color: #fff;">${q.title}</h4>
+                                <div style="font-size: 11px; color: #71717a; margin-bottom: 8px;">Type: ${q.taskName || "QUEST"}</div>
+                                <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 8px;">${t("reward_label")} <strong>${q.reward}</strong></p>
+                                <div style="font-size: 12px; font-weight: 600; color: ${q.completed ? "#22c55e" : "#8ea1ff"};" id="card-status-${q.id}">
+                                    ${q.claimed ? t("status_claimed") : q.completed ? t("status_completed") : `${t("status_progress")} ${Math.floor(q.progressSeconds)}s / ${targetSec}s (${displayPct}%)`}
+                                </div>
+                            </div>
+
+                            <div style="display: flex; gap: 8px; margin-top: 8px;">
+                                ${
+                                  q.completed
+                                    ? `
+                                    <button type="button" onclick="claimQuest('${q.id}')" class="glass-btn" style="width: 100%; padding: 10px; font-size: 12px; background: rgba(34, 197, 94, 0.3); border: 1px solid #22c55e; color: #fff;">
+                                        ${q.claimed ? t("btn_claimed") : t("btn_claim")}
+                                    </button>
+                                `
+                                    : `
+                                    <button type="button" onclick="runSingleQuest('${q.id}')" class="glass-btn" style="flex: 1; padding: 10px; font-size: 12px; background: rgba(34, 197, 94, 0.2); border: 1px solid #22c55e; color: #fff;">
+                                        ${t("btn_run")}
+                                    </button>
+                                    <button type="button" onclick="toggleQuestInQueue('${q.id}')" class="glass-btn" style="flex: 1; padding: 10px; font-size: 12px; background: ${isInQueue ? "rgba(239, 68, 68, 0.2)" : "rgba(88, 101, 242, 0.2)"}; border: 1px solid ${isInQueue ? "#ef4444" : "#5865F2"}; color: #fff;">
+                                        ${isInQueue ? t("btn_queue_remove") : t("btn_queue_add")}
+                                    </button>
+                                `
+                                }
+                            </div>
+                        </div>
+                    </div>
+                `;
+          })
+          .join("");
+      }
+
+      function updateSingleCardVisuals(quest) {
+        const targetSec = quest.secondsNeeded || 900;
+        const progressPct = Math.min(
+          100,
+          (quest.progressSeconds / targetSec) * 100,
+        );
+        const displayPct = Math.round(progressPct);
+
+        const wrapper = document.getElementById(`card-${quest.id}`);
+        const statusEl = document.getElementById(`card-status-${quest.id}`);
+
+        if (wrapper) {
+          wrapper.style.setProperty("--progress", progressPct);
+          wrapper.style.setProperty(
+            "--glow-color",
+            `rgba(88, 101, 242, ${(progressPct / 100) * 0.45})`,
+          );
+          wrapper.style.setProperty(
+            "--glow-spread",
+            `${Math.round((progressPct / 100) * 16)}px`,
+          );
+        }
+        if (statusEl && !quest.completed) {
+          statusEl.innerText = `${t("status_progress")} ${Math.floor(quest.progressSeconds)}s / ${targetSec}s (${displayPct}%)`;
+        }
+      }
+
+      async function processQuestWithRealTimer(
+        quest,
+        token,
+        modeLabel,
+        isRunningCheck,
+      ) {
+        if (!quest.enrolled) {
+          addTerminalLog(`[${modeLabel}] Enroll: ${quest.id}...`);
+          const enrollRes = await fetch("/api/enroll", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              token,
+              questId: quest.id,
+              region: currentRegion,
+            }),
+          });
+          if (!enrollRes.ok) {
+            const errData = await enrollRes.json();
+            if (errData.removed) {
+              window.allQuestsData = window.allQuestsData.filter(
+                (q) => q.id !== quest.id,
+              );
+              userQueue = userQueue.filter((id) => id !== quest.id);
+              renderQueuePanel();
+              renderQuests();
+            }
+            throw new Error(errData.error || "Enroll failed");
+          }
+          quest.enrolled = true;
+          addTerminalLog(`[${modeLabel}] Enrolled!`);
+        }
+
+        let currentProg = quest.progressSeconds || 0;
+        const targetSec = quest.secondsNeeded || 900;
+        const isVideoTask =
+          quest.isVideo ||
+          quest.taskName === "WATCH_VIDEO" ||
+          quest.taskName === "WATCH_VIDEO_ON_MOBILE";
+        const heartbeatInterval = isVideoTask ? 7 : 20;
+
+        addTerminalLog(
+          `[${modeLabel}] Start [${quest.taskName || "QUEST"}] (${currentProg}/${targetSec}s)...`,
+        );
+        const initRes = await sendHeartbeat(
+          token,
+          quest,
+          currentProg,
+          targetSec,
+          false,
+          modeLabel,
+        );
+        if (initRes?.serverProgress > currentProg) {
+          currentProg = initRes.serverProgress;
+          quest.progressSeconds = currentProg;
+        }
+
+        const startTime = Date.now();
+        const startProg = currentProg;
+        let lastHeartbeatTime = Date.now();
+
+        while (currentProg < targetSec && isRunningCheck()) {
+          await new Promise((r) => setTimeout(r, 1000));
+          if (!isRunningCheck()) break;
+
+          const now = Date.now();
+          const elapsedSinceStart = Math.floor((now - startTime) / 1000);
+          currentProg = Math.min(targetSec, startProg + elapsedSinceStart);
+          quest.progressSeconds = currentProg;
+
+          const pct = (currentProg / targetSec) * 100;
+          const remaining = targetSec - currentProg;
+
+          updateHeroProgress(
+            `[${modeLabel}] ${quest.gameTitle || quest.title}`,
+            pct,
+            remaining,
+          );
+          updateSingleCardVisuals(quest);
+
+          const secondsSinceHeartbeat = (now - lastHeartbeatTime) / 1000;
+          if (
+            secondsSinceHeartbeat >= heartbeatInterval ||
+            currentProg >= targetSec
+          ) {
+            lastHeartbeatTime = now;
+            const isFinal = currentProg >= targetSec;
+            const hbData = await sendHeartbeat(
+              token,
+              quest,
+              currentProg,
+              targetSec,
+              isFinal,
+              modeLabel,
+            );
+
+            if (hbData) {
+              if (hbData.error) {
+                addTerminalLog(`[${modeLabel}] API: ${hbData.error}`);
+              } else {
+                if (hbData.serverProgress > currentProg) {
+                  currentProg = hbData.serverProgress;
+                  quest.progressSeconds = currentProg;
+                }
+                addTerminalLog(
+                  `[${modeLabel}] Sync: ${currentProg}/${targetSec}s (${Math.round((currentProg / targetSec) * 100)}%)`,
+                );
+                if (hbData.completed) {
+                  currentProg = targetSec;
+                  break;
+                }
+              }
+            }
+          }
+        }
+
+        if (currentProg >= targetSec) {
+          await sendHeartbeat(
+            token,
+            quest,
+            targetSec,
+            targetSec,
+            true,
+            modeLabel,
+          );
+          quest.completed = true;
+          quest.justCompleted = true;
+          quest.progressSeconds = targetSec;
+          addTerminalLog(
+            `[${modeLabel}] ${quest.gameTitle || quest.title} - ${t("status_completed")}`,
+          );
+          updateHeroProgress(
+            `${quest.gameTitle || quest.title} - ${t("status_completed")}`,
+            100,
+            0,
+          );
+          renderQuests();
+          setTimeout(() => {
+            quest.justCompleted = false;
+          }, 1000);
+        }
+      }
+
+      async function sendHeartbeat(
+        token,
+        quest,
+        progress,
+        secondsNeeded,
+        terminal,
+        modeLabel,
+      ) {
+        try {
+          const spoofRes = await fetch("/api/spoof", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              token,
+              questId: quest.id,
+              taskName: quest.taskName,
+              applicationId: quest.applicationId,
+              isVideo: quest.isVideo,
+              region: currentRegion,
+              progress: progress,
+              secondsNeeded: secondsNeeded,
+              terminal: terminal,
+            }),
+          });
+
+          if (spoofRes.status === 429) {
+            addTerminalLog(`[${modeLabel}] Rate limit (429). 15s...`);
+            await new Promise((r) => setTimeout(r, 15000));
+            return null;
+          }
+
+          return await spoofRes.json();
+        } catch (err) {
+          addTerminalLog(`[${modeLabel}] Error: ${err.message}`);
+          return null;
+        }
+      }
+
+      async function runSingleQuest(questId) {
+        if (isQueueRunning || activeManualQuestId) {
+          showHeroNotification({
+            title: t("notif_busy_title"),
+            message: t("notif_busy_msg"),
+            type: "info",
+          });
+          return;
+        }
+
+        const token = document.getElementById("tokenInput").value.trim();
+        if (!token) {
+          showHeroNotification({
+            title: t("notif_not_logged_in_title"),
+            message: t("notif_not_logged_in_msg"),
+            type: "error",
+          });
+          return;
+        }
+
+        const quest = (window.allQuestsData || []).find(
+          (q) => q.id === questId,
+        );
+        if (!quest) return;
+
+        activeManualQuestId = questId;
+        try {
+          await processQuestWithRealTimer(
+            quest,
+            token,
+            "MANUAL",
+            () => activeManualQuestId === questId,
+          );
+        } catch (err) {
+          addTerminalLog(`[MANUAL] ${err.message}`);
+          updateHeroProgress(t("hero_sync_fail"), 0, null);
+        } finally {
+          activeManualQuestId = null;
+        }
+      }
+
+      async function claimQuest(questId) {
+        const token = document.getElementById("tokenInput").value.trim();
+        if (!token) {
+          showHeroNotification({
+            title: t("notif_not_logged_in_title"),
+            message: t("notif_not_logged_in_msg"),
+            type: "error",
+          });
+          return;
+        }
+
+        const quest = (window.allQuestsData || []).find(
+          (q) => String(q.id) === String(questId),
+        );
+        const questLabel = quest ? quest.gameTitle || quest.title : questId;
+        const rewardLabel = quest ? quest.reward : "reward";
+
+        addTerminalLog(`[CLAIM] ${questLabel}...`);
+        showHeroNotification({
+          title: t("notif_claiming_title"),
+          message: t("notif_claiming_msg", {
+            reward: rewardLabel,
+            quest: questLabel,
+          }),
+          type: "info",
+        });
+
+        try {
+          const res = await fetch("/api/claim", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ token, questId, region: currentRegion }),
+          });
+          const data = await res.json();
+
+          if (res.ok && data.success) {
+            addTerminalLog(
+              `[CLAIM] ${t("notif_claimed_title")} (${questLabel})`,
+            );
+            if (quest) {
+              quest.claimed = true;
+              quest.completed = true;
+            }
+            renderQuests();
+            showHeroNotification({
+              title: t("notif_claimed_title"),
+              message: t("notif_claimed_msg", {
+                reward: rewardLabel,
+                quest: questLabel,
+              }),
+              type: "success",
+            });
+          } else if (data.captchaRequired) {
+            addTerminalLog(`[CLAIM] CAPTCHA (${questLabel})`);
+            showHeroNotification({
+              title: t("notif_captcha_title"),
+              message: t("notif_captcha_msg", { quest: questLabel }),
+              type: "info",
+              showDiscordAction: true,
+            });
+          } else {
+            addTerminalLog(
+              `[CLAIM] Error (${res.status}): ${data.error || "Unknown"}`,
+            );
+            showHeroNotification({
+              title: "Claim Error",
+              message: data.error || "Unknown error",
+              type: "error",
+            });
+          }
+        } catch (err) {
+          addTerminalLog(`[CLAIM] ${t("hero_net_err")}: ${err.message}`);
+          showHeroNotification({
+            title: t("hero_net_err"),
+            message: err.message,
+            type: "error",
+          });
+        }
+      }
+
+      function toggleQuestInQueue(questId) {
+        const index = userQueue.indexOf(questId);
+        if (index > -1) {
+          userQueue.splice(index, 1);
+          addTerminalLog(`[QUEUE] - ${questId}`);
+        } else {
+          userQueue.push(questId);
+          addTerminalLog(`[QUEUE] + ${questId}`);
+        }
+        renderQueuePanel();
+        renderQuests();
+      }
+
+      function renderQueuePanel() {
+        const container = document.getElementById("queueListContainer");
+        const countSpan = document.getElementById("queueCount");
+        if (!container || !countSpan) return;
+
+        countSpan.innerText = userQueue.length;
+
+        if (userQueue.length === 0) {
+          container.innerHTML = `<span style="font-style: italic; color: var(--text-muted);">${t("queue_empty")}</span>`;
+          return;
+        }
+
+        const queuedItems = userQueue
+          .map((id) => (window.allQuestsData || []).find((q) => q.id === id))
+          .filter(Boolean);
+
+        container.innerHTML = queuedItems
+          .map(
+            (q, index) => `
+                <div style="display: flex; justify-content: space-between; align-items: center; background: rgba(255,255,255,0.03); padding: 6px 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05);">
+                    <span style="color: #fff; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 170px;">${index + 1}. ${q.gameTitle || q.title}</span>
+                    <button onclick="toggleQuestInQueue('${q.id}')" style="background: transparent; border: none; color: #ef4444; cursor: pointer; font-size: 11px;">✕</button>
+                </div>
+            `,
+          )
+          .join("");
+      }
+
+      function toggleQueue() {
+        if (isQueueRunning) stopQueue();
+        else startQueue();
+      }
+
+      function stopQueue() {
+        isQueueRunning = false;
+        const startBtn = document.getElementById("startQueueBtn");
+        if (startBtn) {
+          startBtn.innerText = t("btn_start_queue");
+          startBtn.style.background = "#22c55e";
+        }
+        addTerminalLog("[QUEUE] Stop");
+        updateHeroProgress(t("hero_ready"), 0, null);
+      }
+
+      async function startQueue() {
+        if (isQueueRunning || activeManualQuestId) {
+          showHeroNotification({
+            title: t("notif_busy_title"),
+            message: t("notif_busy_msg"),
+            type: "info",
+          });
+          return;
+        }
+
+        const token = document.getElementById("tokenInput").value.trim();
+        if (!token) {
+          showHeroNotification({
+            title: t("notif_not_logged_in_title"),
+            message: t("notif_not_logged_in_msg"),
+            type: "error",
+          });
+          return;
+        }
+
+        if (userQueue.length === 0) {
+          showHeroNotification({
+            title: t("notif_queue_empty_title"),
+            message: t("notif_queue_empty_msg"),
+            type: "info",
+          });
+          return;
+        }
+
+        const startBtn = document.getElementById("startQueueBtn");
+        isQueueRunning = true;
+        if (startBtn) {
+          startBtn.innerText = t("btn_running_queue");
+          startBtn.style.background = "#eab308";
+        }
+
+        addTerminalLog("[QUEUE] Start...");
+
+        try {
+          const pendingQuests = (window.allQuestsData || []).filter(
+            (q) => userQueue.includes(q.id) && !q.completed,
+          );
+
+          for (const quest of pendingQuests) {
+            if (!isQueueRunning) break;
+            await processQuestWithRealTimer(
+              quest,
+              token,
+              "QUEUE",
+              () => isQueueRunning,
+            );
+            if (!isQueueRunning) break;
+
+            userQueue = userQueue.filter((id) => id !== quest.id);
+            renderQueuePanel();
+            await new Promise((r) => setTimeout(r, 3000));
+          }
+
+          if (isQueueRunning) {
+            addTerminalLog(`[QUEUE] ${t("status_completed")}`);
+            updateHeroProgress(t("status_completed"), 100, null);
+          }
+        } catch (err) {
+          addTerminalLog(`[QUEUE] Error: ${err.message}`);
+          updateHeroProgress(t("hero_sync_fail"), 0, null);
+        } finally {
+          stopQueue();
+        }
+      }
+
+      function setAuthState(token) {
+        const tokenInput = document.getElementById("tokenInput");
+        const loginBtn = document.getElementById("discordLoginBtn");
+        const statusBox = document.getElementById("loggedInStatus");
+
+        if (token) {
+          tokenInput.value = token;
+          if (loginBtn) loginBtn.style.display = "none";
+          if (statusBox) statusBox.style.display = "flex";
+        } else {
+          tokenInput.value = "";
+          if (loginBtn) loginBtn.style.display = "inline-flex";
+          if (statusBox) statusBox.style.display = "none";
+        }
+      }
+
+      async function startDiscordLogin() {
+        if (window.electronAuth) {
+          addTerminalLog(t("log_auth_open"));
+          await window.electronAuth.openLogin();
+        }
+      }
+
+      async function logoutDiscord() {
+        if (window.electronAuth) {
+          await window.electronAuth.logout();
+        }
+        setAuthState(null);
+        const userEl = document.getElementById("loggedInUserText");
+        if (userEl) userEl.innerText = t("status_logged_in");
+        window.allQuestsData = [];
+        renderQuests();
+        addTerminalLog(t("log_auth_logout"));
+        updateHeroProgress(t("hero_ready"), 0, null);
+      }
+
+      window.addEventListener("DOMContentLoaded", async () => {
+        await setLanguage(currentLang);
+
+        if (window.electronAuth) {
+          window.electronAuth.onTokenReceived((token) => {
+            addTerminalLog(t("log_auth_success"));
+            setAuthState(token);
+            fetchQuests();
+          });
+
+          const savedToken = await window.electronAuth.getSavedToken();
+          if (savedToken) {
+            addTerminalLog(t("log_auth_restored"));
+            setAuthState(savedToken);
+            fetchQuests();
+          }
+        }
+      });
+    </script>
+  </body>
+</html>
