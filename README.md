@@ -1,4 +1,4 @@
-# Discord-Quest-Completer
+# Discord-Quest-Automation
 Program that lets you complete Discord quests in a cozy, user-friendly interface.
 
 ## Interface and UI
